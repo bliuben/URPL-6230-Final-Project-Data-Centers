@@ -61,25 +61,23 @@ qmplot(data=new_data_centers, x=lon, y=lat, color=I("#c00000"))
 ## Census data
 
 Before and after data will be taken from the 2019 and 2024 ACS. We are looking at these variables:
-*B19013_001 = Median Household Income
-*B15003_001 & B15003_022 = Educational Attainment (Total Pop & Bachelor's Degree)
-*B01002_001 = Median Age
-*B19058_001 & B19058_002 = SNAP Assistance (Total Pop & True)
-*B23025_001, B23025_005, & B23025_007 = Employment Status (Total Pop, Unemployed, & Not in Labor Force)
-*B02001_001, B02001_002, & B02001_003 = Race (Total Pop, White, and Black)
-*B03003_001 & B03003_003 = Hispanic/Latino (Total Pop & True)
+>B19013_001 = Median Household Income
+>B15003_001 & B15003_022 = Educational Attainment (Total Pop & Bachelor's Degree)
+>B01002_001 = Median Age
+>B19058_001 & B19058_002 = SNAP Assistance (Total Pop & True)
+>B23025_001, B23025_005, & B23025_007 = Employment Status (Total Pop, Unemployed, & Not in Labor Force)
+>B02001_001, B02001_002, & B02001_003 = Race (Total Pop, White, and Black)
+>B03003_001 & B03003_003 = Hispanic/Latino (Total Pop & True)
 
 The code below loads this data by county, but will be viewed on the census tract level as well. County-level data is a placeholder so that the code loads faster.
 
 ```{r message=FALSE}
-census_2024 <- get_acs(geography="county", geometry=TRUE, variables=c("B19013_001","B15003_001","B15003_022", "B01002_001", "B19058_001", "B19058_002", "B23025_001", "B23025_005", "B23025_007", "B02001_001", "B02001_002", "B02001_003", "B03003_001", "B03003_003"), output="wide")
+south = c("TX", "OK", "AR", "LA", "MS", "AL", "GA", "FL", "SC", "NC", "TN", "KY", "VA", "WV", "DC", "MD", "DE")
+census_2024 <- get_acs(state = south, geography="tract", geometry=TRUE, variables=c("B19013_001","B15003_001","B15003_022", "B01002_001", "B19058_001", "B19058_002", "B23025_001", "B23025_005", "B23025_007", "B02001_001", "B02001_002", "B02001_003", "B03003_001", "B03003_003"), output="wide")
 census_2024 <- census_2024 %>%
   select(-ends_with("M")) %>%
-  rename(`Income`= B19013_001E, `Education Pop` = B15003_001E, `Bachelor's` = B15003_022E, `Age` = B01002_001E, `SNAP Pop` = B19058_001E, `SNAP Users` = B19058_002E, `Employment Pop` = B23025_001E, `Unemployed` = B23025_005E, `Not in Labor Force` = B23025_007E, `Race Pop` = B02001_001E, `White` = B02001_002E, `Black` = B02001_003E, `Hispanic Pop` = B03003_001E, `Hispanic` = B03003_003E)
-census_2019 <- get_acs(year=2019, geography="county", geometry=TRUE, variables=c("B19013_001","B15003_001","B15003_022", "B01002_001", "B19058_001", "B19058_002", "B23025_001", "B23025_005", "B23025_007", "B02001_001", "B02001_002", "B02001_003", "B03003_001", "B03003_003"), output="wide")
-census_2019 <- census_2019 %>%
-  select(-ends_with("M")) %>%
-  rename(`Income`= B19013_001E, `Education Pop` = B15003_001E, `Bachelor's` = B15003_022E, `Age` = B01002_001E, `SNAP Pop` = B19058_001E, `SNAP Users` = B19058_002E, `Employment Pop` = B23025_001E, `Unemployed` = B23025_005E, `Not in Labor Force` = B23025_007E, `Race Pop` = B02001_001E, `White` = B02001_002E, `Black` = B02001_003E, `Hispanic Pop` = B03003_001E, `Hispanic` = B03003_003E)
+  rename(`Income`= B19013_001E, `Education Pop` = B15003_001E, `Bachelor's` = B15003_022E, `Age` = B01002_001E, `SNAP Pop` = B19058_001E, `SNAP Users` = B19058_002E, `Employment Pop` = B23025_001E, `Unemployed` = B23025_005E, `Not in Labor Force` = B23025_007E, `Race Pop` = B02001_001E, `White` = B02001_002E, `Black` = B02001_003E, `Hispanic Pop` = B03003_001E, `Hispanic` = B03003_003E) %>%
+  mutate(`Graduates` = `Bachelor's`/`Education Pop`, `SNAP Rate` = `SNAP Users`/`SNAP Pop`, `Not Working` = (`Unemployed`+`Not in Labor Force`)/`Employment Pop`, `White Rate`=`White`/`Race Pop`, `Black Rate`=`Black`/`Race Pop`, `Hispanic Rate`=`Hispanic`/`Hispanic Pop`)
 ```
 
 Here I can map which counties have data centers with `st_join()`.
