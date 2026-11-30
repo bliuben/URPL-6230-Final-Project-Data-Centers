@@ -71,27 +71,144 @@ Before and after data will be taken from the 2019 and 2024 ACS. We are looking a
 
 The code below loads this data by county, but will be viewed on the census tract level as well. County-level data is a placeholder so that the code loads faster.
 
-```{r message=FALSE}
-south = c("TX", "OK", "AR", "LA", "MS", "AL", "GA", "FL", "SC", "NC", "TN", "KY", "VA", "WV", "DC", "MD", "DE")
-census_2024 <- get_acs(state = south, geography="tract", geometry=TRUE, variables=c("B19013_001","B15003_001","B15003_022", "B01002_001", "B19058_001", "B19058_002", "B23025_001", "B23025_005", "B23025_007", "B02001_001", "B02001_002", "B02001_003", "B03003_001", "B03003_003"), output="wide")
-census_2024 <- census_2024 %>%
+```{r echo=FALSE, message=FALSE}
+states = c("AL", "AR", "AZ", "CA", "CO", "CT", "DC", "DE", "FL", "GA", "IA", "ID", "IL", "IN", "KS", "KY", "LA", "MA", "MD", "ME", "MI", "MN", "MO", "MS", "MT", "NC", "ND", "NE", "NH", "NJ", "NM", "NV", "NY", "OH", "OK", "OR", "PA", "SC", "SD", "TN", "TX", "UT", "VA", "WA", "WI", "WV", "WY") # only those states which are in the data center data frame (no AK, HI, VT, territories)
+state_names = c("Alabama", "Arkansas", "Arizona", "California", "Colorado", "Connecticut", "District of Columbia", "Delaware", "Florida", "Georgia", "Iowa", "Idaho", "Illinois", "Indiana", "Kansas", "Kentucky", "Louisiana", "Massachusetts", "Maryland", "Maine", "Michigan", "Minnesota", "Missouri", "Mississippi", "Montana", "North Carolina", "North Dakota", "Nebraska", "New Hampshire", "New Jersey", "New Mexico", "Nevada", "New York", "Ohio", "Oklahoma", "Oregon", "Pennsylvania", "South Carolina", "South Dakota", "Tennessee", "Texas", "Utah", "Virginia", "Washington", "Wisconsin", "West Virginia", "Wyoming") # only those states which are in the data center data frame
+tracts_2024 <- get_acs(state = states, geography="tract", geometry=TRUE, variables=c("B19013_001","B15003_001","B15003_022", "B01002_001", "B19058_001", "B19058_002", "B23025_001", "B23025_005", "B23025_007", "B02001_001", "B02001_002", "B02001_003", "B03003_001", "B03003_003"), output="wide")
+tracts_2024 <- tracts_2024 %>%
   select(-ends_with("M")) %>%
-  rename(`Income`= B19013_001E, `Education Pop` = B15003_001E, `Bachelor's` = B15003_022E, `Age` = B01002_001E, `SNAP Pop` = B19058_001E, `SNAP Users` = B19058_002E, `Employment Pop` = B23025_001E, `Unemployed` = B23025_005E, `Not in Labor Force` = B23025_007E, `Race Pop` = B02001_001E, `White` = B02001_002E, `Black` = B02001_003E, `Hispanic Pop` = B03003_001E, `Hispanic` = B03003_003E) %>%
-  mutate(`Graduates` = `Bachelor's`/`Education Pop`, `SNAP Rate` = `SNAP Users`/`SNAP Pop`, `Not Working` = (`Unemployed`+`Not in Labor Force`)/`Employment Pop`, `White Rate`=`White`/`Race Pop`, `Black Rate`=`Black`/`Race Pop`, `Hispanic Rate`=`Hispanic`/`Hispanic Pop`)
+  rename(`Income`= B19013_001E, `Education Pop` = B15003_001E, `Bachelor's` = B15003_022E, `Age` = B01002_001E, `SNAP Pop` = B19058_001E, `SNAP Users` = B19058_002E, `Employment Pop` = B23025_001E, `Unemployed` = B23025_005E, `Not in Labor Force` = B23025_007E, `Race Pop` = B02001_001E, `White Pop` = B02001_002E, `Black Pop` = B02001_003E, `Hispanic Whole` = B03003_001E, `Hispanic Pop` = B03003_003E) %>%
+  mutate(`Graduates` = `Bachelor's`/`Education Pop`, `SNAP` = `SNAP Users`/`SNAP Pop`, `NotWorking` = (`Unemployed`+`Not in Labor Force`)/`Employment Pop`, `White`=`White Pop`/`Race Pop`, `Black`=`Black Pop`/`Race Pop`, `Hispanic`=`Hispanic Pop`/`Hispanic Whole`)
+statewide_2024 <- get_acs(geography="state", geometry=TRUE, variables=c("B01001_001", "B19013_001","B15003_001","B15003_022", "B01002_001", "B19058_001", "B19058_002", "B23025_001", "B23025_005", "B23025_007", "B02001_001", "B02001_002", "B02001_003", "B03003_001", "B03003_003"), output="wide")
+statewide_2024 <- statewide_2024 %>%
+  select(-ends_with("M")) %>%
+  rename(`Population` = B01001_001E, `Income`= B19013_001E, `Education Pop` = B15003_001E, `Bachelor's` = B15003_022E, `Age` = B01002_001E, `SNAP Pop` = B19058_001E, `SNAP Users` = B19058_002E, `Employment Pop` = B23025_001E, `Unemployed` = B23025_005E, `Not in Labor Force` = B23025_007E, `Race Pop` = B02001_001E, `White Pop` = B02001_002E, `Black Pop` = B02001_003E, `Hispanic Whole` = B03003_001E, `Hispanic Pop` = B03003_003E) %>%
+  mutate(`Graduates` = `Bachelor's`/`Education Pop`, `SNAP` = `SNAP Users`/`SNAP Pop`, `NotWorking` = (`Unemployed`+`Not in Labor Force`)/`Employment Pop`, `White`=`White Pop`/`Race Pop`, `Black`=`Black Pop`/`Race Pop`, `Hispanic`=`Hispanic Pop`/`Hispanic Whole`)
 ```
 
 Here I can map which counties have data centers with `st_join()`.
 
 ```{r}
-head(census_2024)
+head(tracts_2024)
+head(statewide_2024)
 data_center_coords <- new_data_centers %>% filter(!is.na(lon), !is.na(lat)) %>%
   st_as_sf(
     coords = c("lon", "lat"),
     crs = 4269
   )
-data_center_merged <- st_join(data_center_coords,census_2024)
+data_center_merged <- st_join(data_center_coords,tracts_2024)
 data_center_merged %>% select(ddl_id,GEOID,NAME) %>% head()
-census_with_centers <- census_2024 %>% mutate(data_center = ifelse(NAME %in% data_center_merged$NAME,TRUE,FALSE))
+census_with_centers <- tracts_2024 %>% mutate(data_center = ifelse(NAME %in% data_center_merged$NAME,TRUE,FALSE))
 census_with_centers %>% select(GEOID,NAME,data_center) %>% head()
 census_with_centers %>% filter(data_center==TRUE) %>% ggplot(aes(fill=data_center)) + geom_sf(size=NA) + theme_void() + theme(legend.position = "bottom")
 ```
+
+## Data center demographics
+
+Using the newly joined data center data frame, we can calculate the demographics for the preferred neighborhoods of data center sites. From here, we can 
+
+```{r}
+income <- seq_along(states)
+age <- seq_along(states)
+graduates <- seq_along(states)
+snap <- seq_along(states)
+notworking <- seq_along(states)
+white <- seq_along(states)
+black <- seq_along(states)
+hispanic <- seq_along(states)
+for(i in seq_along(states))
+{
+  state_centers <- data_center_merged %>% filter(state==states[i])
+  income[i] = mean(state_centers$Income,na.rm=TRUE)
+  age[i] = mean(state_centers$Age,na.rm=TRUE)
+  graduates[i] = mean(state_centers$Graduates,na.rm=TRUE)
+  snap[i] = mean(state_centers$SNAP,na.rm=TRUE)
+  notworking[i] = mean(state_centers$NotWorking,na.rm=TRUE)
+  white[i] = mean(state_centers$White,na.rm=TRUE)
+  black[i] = mean(state_centers$Black,na.rm=TRUE)
+  hispanic[i] = mean(state_centers$Hispanic,na.rm=TRUE)
+}
+income
+data_center_demographics <- data.frame(Short = states, NAME = state_names, Income = income, Age = age, Graduates = graduates, SNAP = snap, NotWorking = notworking, White = white, Black = black, Hispanic = hispanic)
+head(data_center_demographics)
+```
+
+## In what kind of neighborhoods are data centers sited?
+
+The analysis below uses T-tests to identify whether there are significant differences in the demographics of census tracts with new data center construction and and those without.
+
+```{r}
+no_data_centers <- census_with_centers %>% filter(data_center==FALSE)
+with_data_centers <- census_with_centers %>% filter(data_center==TRUE)
+
+income_test <- t.test(no_data_centers$Income, y = with_data_centers$Income)
+income_test
+age_test <- t.test(no_data_centers$Age, y = with_data_centers$Age)
+age_test
+graduates_test <- t.test(no_data_centers$Graduates, y = with_data_centers$Graduates)
+graduates_test
+snap_test <- t.test(no_data_centers$SNAP, y = with_data_centers$SNAP)
+snap_test
+notworking_test <- t.test(no_data_centers$NotWorking, y = with_data_centers$NotWorking)
+notworking_test
+white_test <- t.test(no_data_centers$White, y = with_data_centers$White)
+white_test
+black_test <- t.test(no_data_centers$Black, y = with_data_centers$Black)
+black_test
+hispanic_test <- t.test(no_data_centers$Hispanic, y = with_data_centers$Hispanic)
+hispanic_test
+```
+
+The results show that there are significant differences in the income, age, rate of SNAP assistance, employment, and race between those census tracts with new data centers and those without. Census tracts with new data centers have higher incomes, lower SNAP assistance rates, a higher portion of residents with a bachelor's degree, a younger average age, and fewer White residents. There was no significant difference in Black or Hispanic residents. This suggests that new data center construction is taking place in areas which are more well-off, a reverse of the siting typically seen with industrial land uses.
+
+## The Policy Response
+
+The map below shows which states in the continental United States have enacted any law restricting data center construction. States in blue have passed these prohibitive laws.
+
+```{r}
+legislation <- legislation %>% mutate(NAME=state.name[match(state,state.abb)])
+head(legislation)
+statewide_data_centers <- st_join(data_center_coords,statewide_2024)
+state_bans <- c()
+number_centers <- c()
+for(i in seq_along(statewide_2024$NAME))
+{
+  state_laws <- legislation %>% filter(NAME==statewide_2024$NAME[i]&ban==TRUE&stage=="Enacted")
+  state_data_centers <- statewide_data_centers %>% filter(NAME==statewide_2024$NAME[i])
+  state_bans <- c(state_bans, ifelse(length(state_laws$ban)>0,TRUE,FALSE))
+  number_centers <- c(number_centers, length(state_data_centers$NAME))
+}
+state_bans_df <- data.frame(NAME = statewide_2024$NAME, prohibitions = state_bans, data_centers = number_centers)
+statewide_2024 <- left_join(statewide_2024, state_bans_df, by = "NAME") %>% mutate(centers_per_capita=100000*(data_centers/Population))
+
+statewide_2024 %>% select(NAME, data_centers, centers_per_capita)
+
+statewide_2024 %>% filter(NAME %notin% c("Alaska", "Hawaii")) %>% ggplot(aes(fill=prohibitions)) + geom_sf(size=NA) + theme_void() + theme(legend.position = "bottom")
+```
+
+Below are T-tests to see which demographic indicators or presence of data centers influence the passage of laws restricting data centers.
+
+``` {r}
+income_ban_test <- t.test(Income ~ factor(prohibitions), data = statewide_2024)
+income_ban_test
+age_ban_test <- t.test(Age ~ factor(prohibitions), data = statewide_2024)
+age_ban_test
+graduates_ban_test <- t.test(Graduates ~ factor(prohibitions), data = statewide_2024)
+graduates_ban_test
+snap_ban_test <- t.test(SNAP ~ factor(prohibitions), data = statewide_2024)
+snap_ban_test
+notworking_ban_test <- t.test(NotWorking ~ factor(prohibitions), data = statewide_2024)
+notworking_ban_test
+white_ban_test <- t.test(White ~ factor(prohibitions), data = statewide_2024)
+white_ban_test
+black_ban_test <- t.test(Black ~ factor(prohibitions), data = statewide_2024)
+black_ban_test
+hispanic_ban_test <- t.test(Hispanic ~ factor(prohibitions), data = statewide_2024)
+hispanic_ban_test
+data_centers_ban_test <- t.test(data_centers ~ factor(prohibitions), data = statewide_2024)
+data_centers_ban_test
+centers_per_capita_ban_test <- t.test(centers_per_capita ~ factor(prohibitions), data = statewide_2024)
+centers_per_capita_ban_test
+```
+
+Neither the presence of data centers nor any of the demographic indicators showed a statistically significant result.
